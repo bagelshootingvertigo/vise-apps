@@ -16,6 +16,19 @@ The apps are not changed and need not know about the folder.
 Needs GTA VI **1.0.2.1** and [VISE](https://github.com/letilav0/VISE) **0.5.0 or 0.6.0** (its runner bundle: `plugins\vise-luau.asi`
 and the UI kit in `scripts\lib\`).
 
+## For mod authors: nothing to do
+
+- You do **not** have to build anything into your app. There are **no integration requirements**: no API, no
+  dependency, no code change, no update.
+- The folder works **natively with all VISE-based mod apps**: any app that adds a phone icon through VISE lands in
+  the folder automatically.
+- Players with more than one mod app just install vise-apps next to your mod, and that is it.
+- You are welcome to list vise-apps as an **optional requirement** of your mod ("recommended if you use several
+  phone apps"), with a link to https://github.com/bagelshootingvertigo/vise-apps/releases.
+- License: vise-apps is under the **GNU GPL 3.0 or later**. Linking to it or listing it as an optional requirement
+  is always fine. If you redistribute it, bundle it or publish a modified version, the GPL and the attribution
+  term in NOTICE apply (see License below).
+
 ## Install
 
 Close the game first: while it runs, the files are locked.
