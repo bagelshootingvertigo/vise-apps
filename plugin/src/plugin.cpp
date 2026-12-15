@@ -1,4 +1,4 @@
-﻿// vise-phone-folder 0.1.6: one folder on the phone for every mod app (see registry.hpp).
+﻿// vise-phone-folder 0.1.7: one folder on the phone for every mod app (see registry.hpp).
 //
 // How it gets between the scripts and VISE: after loading every plugin, VISE hands its game UI
 // table (vise_gameui_api_v1) to vise-luau.asi by calling that plugin's export
@@ -31,6 +31,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <memory>
@@ -42,7 +43,7 @@ namespace {
 using vise_luau_set_gameui_bridge_fn = vise_status_t(VISE_CALL*)(const vise_gameui_api_v1* bridge);
 
 constexpr const char* kPluginName = "vise-phone-folder";
-constexpr const char* kPluginVersion = "0.1.6";
+constexpr const char* kPluginVersion = "0.1.7";
 constexpr const char* kLuauModule = "vise-luau.asi";
 constexpr const char* kBridgeExport = "vise_luau_set_gameui_bridge";
 constexpr const char* kEvAsk = "vise-phone-folder:ask";
@@ -186,6 +187,9 @@ vise_status_t VISE_CALL our_set_bridge(const vise_gameui_api_v1* bridge)
 
 // The export's entry in vise-luau's export table holds an offset from that module's base (32 bits), so our
 // function is reached through a jump placed near that module.
+// The offset is unsigned, so the jump must lie above the module and less than 4 GB from its base. The search
+// starts right after the module's own image and walks whole regions, so a crowded neighbourhood (the game's
+// image and its reservations) is passed over quickly.
 void* near_jump(HMODULE base, void* target)
 {
     MEMORY_BASIC_INFORMATION mbi{};
@@ -193,13 +197,25 @@ void* near_jump(HMODULE base, void* target)
     SYSTEM_INFO si{};
     GetSystemInfo(&si);
     const uintptr_t step = si.dwAllocationGranularity;
-    for (uintptr_t at = (start + 0x10000000u) & ~(step - 1); at < start + 0x7FFF0000u; at += step) {
-        if (!VirtualQuery(reinterpret_cast<void*>(at), &mbi, sizeof(mbi)) || mbi.State != MEM_FREE)
+    const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(reinterpret_cast<const uint8_t*>(base) + dos->e_lfanew);
+    const uintptr_t first = (start + nt->OptionalHeader.SizeOfImage + step - 1) & ~(step - 1);
+    const uintptr_t last = start + 0xFFFF0000u;
+    const auto top = reinterpret_cast<uintptr_t>(si.lpMaximumApplicationAddress);
+    for (uintptr_t at = first; at < last && at < top;) {
+        if (!VirtualQuery(reinterpret_cast<void*>(at), &mbi, sizeof(mbi)))
+            break;
+        const uintptr_t region_end = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
+        if (mbi.State != MEM_FREE) {
+            at = (region_end + step - 1) & ~(step - 1);
             continue;
+        }
         auto* page = static_cast<uint8_t*>(
             VirtualAlloc(reinterpret_cast<void*>(at), 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
-        if (page == nullptr)
+        if (page == nullptr) {
+            at += step;
             continue;
+        }
         page[0] = 0xFF; // jmp [rip+0]
         page[1] = 0x25;
         std::memset(page + 2, 0, 4);
@@ -249,7 +265,10 @@ bool hook()
     }
     g.trampoline = near_jump(g.luau, reinterpret_cast<void*>(&our_set_bridge));
     if (g.trampoline == nullptr) {
-        log(VISE_LOG_WARN, "no room near vise-luau.asi for the jump: nothing done");
+        char where[160];
+        std::snprintf(where, sizeof(where), "no room for the jump within 4 GB above vise-luau.asi (at 0x%llX): nothing done",
+                      static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(g.luau)));
+        log(VISE_LOG_WARN, where);
         return false;
     }
     const auto rva = reinterpret_cast<uintptr_t>(g.trampoline) - reinterpret_cast<uintptr_t>(g.luau);
