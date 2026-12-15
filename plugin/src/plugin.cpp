@@ -1,4 +1,4 @@
-﻿// vise-phone-folder 0.1.0: one folder on the phone for every mod app (see registry.hpp).
+﻿// vise-phone-folder 0.1.6: one folder on the phone for every mod app (see registry.hpp).
 //
 // How it gets between the scripts and VISE: after loading every plugin, VISE hands its game UI
 // table (vise_gameui_api_v1) to vise-luau.asi by calling that plugin's export
@@ -8,8 +8,9 @@
 // app_remove, app_poll, app_lock and picture_load in the copy (each hands on to VISE's), and gives
 // the copy to vise-luau. Nothing of VISE's code is changed; the scripts see the same functions.
 //
-// It does so only for the table it knows (VISE 0.5.0: size and version must match); for any other
-// it hands VISE's own table on untouched and the apps keep their own tiles, as without it.
+// It does so for the table it knows (VISE 0.5.0) and for any later one that only adds functions at its
+// end (VISE 0.6.0 added four for the map): version 1, at least 0.5.0's size, the whole table copied. For
+// any other it hands VISE's own table on untouched and the apps keep their own tiles, as without it.
 //
 // The folder script (scripts/vise_phone_folder.luau) and this plugin talk over VISE's event bus:
 //   script -> "vise-phone-folder:ask"  {}         plugin -> "vise-phone-folder:apps" (registry.hpp json)
@@ -41,12 +42,14 @@ namespace {
 using vise_luau_set_gameui_bridge_fn = vise_status_t(VISE_CALL*)(const vise_gameui_api_v1* bridge);
 
 constexpr const char* kPluginName = "vise-phone-folder";
-constexpr const char* kPluginVersion = "0.1.0";
+constexpr const char* kPluginVersion = "0.1.6";
 constexpr const char* kLuauModule = "vise-luau.asi";
 constexpr const char* kBridgeExport = "vise_luau_set_gameui_bridge";
 constexpr const char* kEvAsk = "vise-phone-folder:ask";
 constexpr const char* kEvOpen = "vise-phone-folder:open";
 constexpr const char* kEvApps = "vise-phone-folder:apps";
+// Our copy of VISE's table: one page, room for every later table that only grows at its end.
+constexpr std::size_t kCopyBytes = 4096;
 
 struct State {
     vise::Host host{nullptr};
@@ -143,21 +146,26 @@ vise_status_t VISE_CALL our_picture_load(void*, const char* path, const char* na
 
 vise_status_t VISE_CALL our_set_bridge(const vise_gameui_api_v1* bridge)
 {
-    if (bridge == nullptr || bridge->size != sizeof(vise_gameui_api_v1) || bridge->version != VISE_GAMEUI_API_VERSION ||
-        !bridge->phone_app_add || !bridge->phone_app_remove || !bridge->phone_app_poll || !bridge->phone_app_lock ||
-        !bridge->picture_load) {
-        log(VISE_LOG_WARN, "VISE's game UI table is not the one this plugin knows (VISE 0.5.0): handed on "
-                           "untouched, the apps keep their own tiles");
+    if (bridge == nullptr) // VISE takes the table back (core restart, shutdown)
+        return g.luau_set(bridge);
+    // Later VISEs add functions at the table's end and say so in size (0.6.0: four for the map); the
+    // ones we replace stay where 0.5.0 has them. The copy is one page, so it takes any table up to that.
+    if (bridge->size < sizeof(vise_gameui_api_v1) || bridge->size > kCopyBytes ||
+        bridge->version != VISE_GAMEUI_API_VERSION || !bridge->phone_app_add || !bridge->phone_app_remove ||
+        !bridge->phone_app_poll || !bridge->phone_app_lock || !bridge->picture_load) {
+        log(VISE_LOG_WARN, "VISE's game UI table is not one this plugin knows (VISE 0.5.0 or later, version 1): "
+                           "handed on untouched, the apps keep their own tiles");
         return g.luau_set(bridge);
     }
     if (g.copy == nullptr) {
-        g.copy = static_cast<vise_gameui_api_v1*>(VirtualAlloc(nullptr, sizeof(vise_gameui_api_v1),
-                                                               MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+        g.copy = static_cast<vise_gameui_api_v1*>(VirtualAlloc(nullptr, kCopyBytes, MEM_COMMIT | MEM_RESERVE,
+                                                               PAGE_READWRITE));
         if (g.copy == nullptr)
             return g.luau_set(bridge);
     }
     g.real = bridge;
-    std::memcpy(g.copy, bridge, sizeof(vise_gameui_api_v1));
+    std::memset(g.copy, 0, kCopyBytes);
+    std::memcpy(g.copy, bridge, bridge->size);
     g.copy->phone_app_add = &our_add;
     g.copy->phone_app_remove = &our_remove;
     g.copy->phone_app_poll = &our_poll;
@@ -171,7 +179,8 @@ vise_status_t VISE_CALL our_set_bridge(const vise_gameui_api_v1* bridge)
         g.reg = std::make_unique<folder::Registry>(r);
     const auto s = g.luau_set(g.copy);
     log(VISE_LOG_INFO, std::string("between VISE and the scripts' phone calls: ") +
-                           (s == VISE_OK ? "yes, apps go into the folder once it is there" : "vise-luau refused the table"));
+                           (s == VISE_OK ? "yes, apps go into the folder once it is there" : "vise-luau refused the table") +
+                           " (VISE's table: " + std::to_string(bridge->size) + " bytes)");
     return s;
 }
 

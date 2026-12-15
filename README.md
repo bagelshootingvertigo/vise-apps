@@ -13,14 +13,14 @@ The apps are not changed and need not know about the folder.
   own, the game shows the phone's lock screen for a blink; that moment is the game's.)
 - Words follow the game's language (de, en, fr, es, it, pt, pl).
 
-Needs GTA VI **1.0.2.1** and [VISE](https://github.com/letilav0/VISE) **0.5.0** (its runner bundle: `plugins\vise-luau.asi`
+Needs GTA VI **1.0.2.1** and [VISE](https://github.com/letilav0/VISE) **0.5.0 or 0.6.0** (its runner bundle: `plugins\vise-luau.asi`
 and the UI kit in `scripts\lib\`).
 
 ## Install
 
 Close the game first: while it runs, the files are locked.
 
-1. Install VISE 0.5.0 as its own instructions say.
+1. Install VISE (0.5.0 or 0.6.0) as its own instructions say.
 2. Download `vise-apps-<version>.zip` from the [releases](https://github.com/bagelshootingvertigo/vise-apps/releases).
 3. Copy the contents of its `bin\` folder into your VISE `bin\` folder (next to the runner `.exe`):
    ```
@@ -69,8 +69,8 @@ changed.
 - Apps that added their icon before the folder did keep VISE's tile until the folder comes; then their tiles
   are taken off the phone and they are in the folder.
 - `picture_load` is watched only to learn each icon's picture name, so the folder can draw it.
-- Only the table it knows (VISE 0.5.0, by size and version) is changed; for any other it hands VISE's own
-  table on untouched and every app keeps its own tile, as without this mod.
+- Only a table it knows is changed: version 1 and at least VISE 0.5.0's size (0.6.0 adds four map functions at
+  the end; the whole table is copied). For any other it hands VISE's own table on untouched and every app keeps its own tile, as without this mod.
 
 The plugin and the script talk over VISE's event bus:
 
