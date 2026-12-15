@@ -15,7 +15,7 @@
 local Draw = require("ui_kit_draw")
 
 local Folder = {}
-Folder.VERSION = "0.1.5"
+Folder.VERSION = "0.1.6"
 Folder.NAME = "vise_phone_folder" -- the plugin knows this script's icon by this name
 Folder.COLS = 3
 
