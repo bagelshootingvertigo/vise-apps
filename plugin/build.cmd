@@ -1,5 +1,5 @@
 @echo off
-rem Builds build\vise-phone-folder.asi and build\tests.exe with MSVC, without CMake.
+rem Builds build\vise-phone-folder.asi, build\vise-mod-settings.asi and their tests with MSVC, without CMake.
 rem Needs Visual Studio 2022 (any edition) with "Desktop development with C++".
 setlocal
 cd /d "%~dp0"
@@ -23,6 +23,12 @@ cl /nologo /std:c++20 /O2 /MT /EHsc /W4 /permissive- /utf-8 /LD ^
    /Fo"build\\" /Fe"build\vise-phone-folder.asi" ^
    /link /NOLOGO
 if errorlevel 1 exit /b 1
+cl /nologo /std:c++20 /O2 /MT /EHsc /W4 /permissive- /utf-8 /LD ^
+   /I third_party\vise-sdk-0.6.2 ^
+   src\settings_tab.cpp ^
+   /Fo"build\\" /Fe"build\vise-mod-settings.asi" ^
+   /link /NOLOGO
+if errorlevel 1 exit /b 1
 cl /nologo /std:c++20 /O2 /MT /EHsc /W4 /permissive- /utf-8 ^
    /I src tests\tests.cpp ^
    /Fo"build\tests\\" /Fe"build\tests\tests.exe" ^
@@ -30,5 +36,13 @@ cl /nologo /std:c++20 /O2 /MT /EHsc /W4 /permissive- /utf-8 ^
 if errorlevel 1 exit /b 1
 build\tests\tests.exe
 if errorlevel 1 exit /b 1
+cl /nologo /std:c++20 /O2 /MT /EHsc /W4 /permissive- /utf-8 ^
+   /I src tests\settings_tests.cpp ^
+   /Fo"build\tests\\" /Fe"build\tests\settings_tests.exe" ^
+   /link /NOLOGO
+if errorlevel 1 exit /b 1
+build\tests\settings_tests.exe
+if errorlevel 1 exit /b 1
 echo.
 echo Done: build\vise-phone-folder.asi  (goes into the runner's plugins\ folder)
+echo       build\vise-mod-settings.asi

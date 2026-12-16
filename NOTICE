@@ -1,4 +1,4 @@
-vise-apps (phone folder)
+vise-apps (phone folder, Mod settings tab)
 Copyright (C) 2026 bagelshootingvertigo
 https://github.com/bagelshootingvertigo/vise-apps
 
@@ -34,6 +34,17 @@ THIRD-PARTY PARTS (each under its own license, kept in its folder)
 
 - plugin/third_party/vise-include: headers of VISE 0.5.0 (the plugin SDK and
   game_ui.hpp), Copyright (c) 2026 letilav0, MIT License.
+- plugin/third_party/vise-sdk-0.6.2: VISE 0.6.2's plugin header vise.h,
+  Copyright (c) 2026 letilav0, MIT License.
+
+BASED ON (GNU GPL version 3)
+
+- plugin/src/settings_tab.cpp (the "Mod settings" tab in the game's Settings)
+  follows LARP Native Settings by rdtg, https://git.gtahub.st/rdtg/native-settings
+  (GNU GPL version 3): how a tab, its sections and the game's own switch rows
+  get into the game's Settings, and the game addresses for that. Native
+  Settings adapts its widgets from CNF's Graphics menu and from BBC Mods by
+  fxceless (https://github.com/fxceless/bbc-mods).
 
 Thanks: VISE by letilav0. The phone render-target code follows the one in
 vise-trailer and vise-stance by the same author.
