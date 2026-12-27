@@ -8,9 +8,9 @@ The apps are not changed and need not know about the folder.
 - Choose the folder's round icon on the phone: a dark home screen with a rounded folder and the apps' round
   icons in rows of three.
 - Up, down, left, right choose an app, A opens it, B closes the folder.
-- An app chosen in the folder takes the phone's display straight from it: the folder stays on the display
-  until the app asks for it, so the phone's home screen does not show in between. (While the app sets up its
-  own, the game shows the phone's lock screen for a blink; that moment is the game's.)
+- An app chosen in the folder gets the phone as if its own icon had been chosen on the home screen: the phone
+  has its own display back before the app opens. That works for apps that draw on the phone's own display and
+  for apps that put one of their own on it; the latter show the phone's display until theirs is ready.
 - Words follow the game's language (de, en, fr, es, it, pt, pl).
 - **Mod settings**: a tab in the game's own Settings for the switches of every mod that offers some (see below).
 
