@@ -187,7 +187,7 @@ local function make_vise(): any
             return #W.bus[name]
         end,
         emit = function(name, payload)
-            table.insert(W.bus_sent, { name = name, payload = deep_copy(payload) })
+            table.insert(W.bus_sent, { name = name, payload = deep_copy(payload), rt_on = W.rt_on })
             return 0
         end,
     }
@@ -398,14 +398,11 @@ pad("DPAD_RIGHT")
 pad("A")
 local open = sent("vise-phone-folder:open")
 check(open ~= nil and open.payload.id == 0x46440002, "A on the second app: the plugin is told to open it")
-check(shown("Apps") and W.rt_on == 5, "0.1.1: the folder stays on the phone's display until the app has it (no home screen between)")
-W.rt_on = 9 -- the app asks for the same display: the game shows the phone's own (9) until the app has put it on
-tick()
-check(not shown("Apps") and W.rt_on == 9 and W.rts == 1 and logged("the app asked for the phone's display"),
-    "0.1.5: the app asked for the display: the folder is gone and leaves it to the app")
-W.rt_on = 5 -- the app puts it on
+check(open ~= nil and open.rt_on == 3, "the phone has its own display back before the app is told to open")
+check(not shown("Apps") and W.rt_on == 3 and W.rts == 1, "the folder is gone; its render target is left to the app")
+W.rt_on = 5 -- the app puts its own on (the game gives it the same one)
 tick(60)
-check(W.rt_on == 5 and not shown("Apps") and (W.sprites[9] or 0) == 0, "0.1.5: nothing drawn while the app is open")
+check(W.rt_on == 5 and not shown("Apps") and (W.sprites[5] or 0) == 0, "0.1.5: nothing drawn while the app is open")
 W.rt_on = 3 -- the app closes and gives the phone its own back
 W.rts -= 1 -- (and lets its own go)
 tick()
@@ -428,8 +425,9 @@ W.bus_sent = {}
 pad("A")
 open = sent("vise-phone-folder:open")
 check(open ~= nil and open.payload.id == 0x46440003, "up and down in one row keep the choice")
-tick(40) -- an app that never takes the phone's display
-check(not shown("Apps") and W.rt_on == 3 and W.rts == 0, "0.1.1: an app that draws over the phone: the folder goes after 1.5 s")
+tick() -- an app that draws on the phone's own display and never puts one on
+check(not shown("Apps") and W.rt_on == 3, "an app on the phone's own display: the folder is not left over it")
+W.rts = 0 -- (left to the apps chosen above)
 
 print("== 5 B closes, the phone put away closes")
 choose_icon()

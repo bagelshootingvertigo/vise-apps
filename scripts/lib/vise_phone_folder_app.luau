@@ -392,48 +392,7 @@ function Folder.new(): any
 
     -- ---------------------------------------------------------- open, close
 
-    -- handover: after an app is chosen the folder stays on the phone's display until the app asks for
-    -- it ("wait"), so the phone's home screen does not show in between. The game gives every script the
-    -- same render target for the phone's display; when the app asks for it, the game shows the phone's
-    -- own display (its lock screen) for a moment, until the app has put it on. That moment is the game's:
-    -- drawing into the phone's own display does not show (tried in 0.1.3 and 0.1.4).
-    local folder = { open = false, mode = "phone", sel = 1, release = false, handover = nil :: any }
-    local HANDOVER_WAIT = 1.5 -- an app that draws over the phone instead never asks for the display
-
-    local function rt_of(e: any): number?
-        if e == nil or not valid(e) or not exists(e) then
-            return nil
-        end
-        local ok, id = call("HUD::_GET_ENTITY_RENDER_TARGET_ID", "h,i32->i32", e, 0)
-        return if ok and type(id) == "number" then id else nil
-    end
-
-    local function handover_end()
-        if folder.handover ~= nil then
-            folder.handover = nil
-            phone_detach() -- ours on the phone: the phone gets its own display back
-        end
-    end
-
-    local function handover_step()
-        local h = folder.handover
-        if h == nil then
-            return
-        end
-        local id = rt_of(phone.on)
-        if id == nil then
-            folder.handover = nil -- the phone was put away
-            phone.on = nil
-            phone_detach()
-        elseif id ~= phone.rt then
-            -- the app asked for the display (the same one): it is the app's now, not ours to let go
-            log(string.format("the app asked for the phone's display (render target %d)", phone.rt))
-            folder.handover = nil
-            phone.rt, phone.on, phone.was, phone.warm = -1, nil, -1, 0
-        elseif clock - h.t > HANDOVER_WAIT then
-            handover_end()
-        end
-    end
+    local folder = { open = false, mode = "phone", sel = 1, release = false }
 
     local function close_folder()
         if folder.mode == "phone" then
@@ -444,7 +403,6 @@ function Folder.new(): any
     end
 
     local function open_folder()
-        handover_end()
         folder.mode = if phone_attach() then "phone" else "screen"
         folder.open = true
         folder.sel = math.clamp(folder.sel, 1, math.max(1, #apps))
@@ -461,9 +419,19 @@ function Folder.new(): any
         end
         log("opens " .. a.label)
         if folder.mode == "phone" and phone.on ~= nil then
-            folder.open = false -- still drawn until the app has the phone's display
+            -- The phone gets its own display back before the app starts, as if its icon had been chosen on
+            -- the home screen. An app that draws on the phone's own display never puts one on, so waiting
+            -- for it leaves the folder's picture over it; _GET_ENTITY_RENDER_TARGET_ID can't be relied on
+            -- to tell (in game it seems to name the phone's own display even while ours is on). The render
+            -- target is not let go here: the game gives every script the same one, and the app may use it.
+            if phone.was > 0 and valid(phone.on) and exists(phone.on) then
+                call("GRAPHICS::_UPDATE_RENDER_TARGET_ON_ENTITY", "h,i32,i32->i32", phone.on, 0, phone.was)
+            else
+                log("the phone's own display is not known (" .. phone.was .. "): the folder's picture may stay")
+            end
+            phone.rt, phone.on, phone.was, phone.warm = -1, nil, -1, 0
+            folder.open = false
             folder.release = true
-            folder.handover = { t = clock }
         else
             close_folder()
         end
@@ -549,7 +517,7 @@ function Folder.new(): any
 
     local render_default: number? = nil
     local function draw_step(dt: number)
-        if not folder.open and folder.handover == nil then
+        if not folder.open then
             return
         end
         Draw.begin_frame(dt)
@@ -662,7 +630,6 @@ function Folder.new(): any
         language_step(dt)
         ask_step(dt)
         local launched = icon_step()
-        handover_step()
         if folder.open then
             local open = phone_is_open()
             input() -- reads the game's menu buttons before they are switched off below
